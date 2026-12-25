@@ -2,7 +2,7 @@
   <img src="public/logo.png" width="88" alt="">
   <h1>MusicXO</h1>
   <p>A desktop music player for Windows with a live queue, synced lyrics and two ways to browse.</p>
-  <p><a href="https://github.com/gamearog/MusicXO/releases/tag/MusicXO_V1.0"><strong>Download the Windows beta</strong></a> &nbsp; · &nbsp; <a href="screenshots/README.md">Screenshots</a> &nbsp; · &nbsp; <a href="docs/README.md">Documentation</a> &nbsp; · &nbsp; <a href="CHANGELOG.md">Changelog</a></p>
+  <p><a href="https://github.com/gamearog/MusicXO/releases/latest"><strong>Download MusicXO for Windows</strong></a> &nbsp; · &nbsp; <a href="screenshots/README.md">Screenshots</a> &nbsp; · &nbsp; <a href="docs/README.md">Documentation</a> &nbsp; · &nbsp; <a href="CHANGELOG.md">Changelog</a></p>
 </div>
 
 ![Normal Home with mood filters, Trending Hits and album covers](screenshots/normal.png)
@@ -31,10 +31,10 @@ In **Settings → Lyrics & LineLyr**, choose **Standard Lyrics** for scrolling l
 
 ## Install on Windows
 
-The current download is **1.0 beta**. This branch contains the **1.1.0 development snapshot**. Screenshots show the installed desktop build used for this update. Some features may differ from the published beta.
+**[MusicXO 1.1.0](https://github.com/gamearog/MusicXO/releases/tag/MusicXO_V1.1)** runs on Windows x64. The installer is unsigned. Check its SHA-256 against the checksum on the release page before you run it.
 
-1. On Windows 10 or 11 x64, open [Releases](https://github.com/gamearog/MusicXO/releases) and download the setup executable under **Assets**.
-2. Run Setup, review the terms and choose an installation folder. Launch MusicXO from Start or the desktop shortcut.
+1. On Windows 10 or 11 x64, download [musicXO.Setup.1.1.0.exe](https://github.com/gamearog/MusicXO/releases/download/MusicXO_V1.1/musicXO.Setup.1.1.0.exe) and [SHA256SUMS.txt](https://github.com/gamearog/MusicXO/releases/download/MusicXO_V1.1/SHA256SUMS.txt).
+2. Close MusicXO if it is running. Run Setup, review the terms and choose an installation folder. Launch MusicXO from Start or the desktop shortcut.
 3. Use an internet connection for search, playback, artwork and lyrics. The installer includes Electron. You only need Node.js to build from source.
 
 To uninstall, open Windows **Settings → Apps**, find MusicXO and choose **Uninstall**.
