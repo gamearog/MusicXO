@@ -147,3 +147,20 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# MusicXO packaging output and local tooling
+/dist-electron/
+/release/
+*.local
+*.pfx
+*.p12
+*.pem
+*.key
+.npmrc
+.vscode/
+.idea/
+Thumbs.db
+# Workstation-specific verification utilities and design notes
+/build/verify_packaged_installer.py
+/src/features/linelyr/DESIGN_SPEC.md
+/electron/bin/volume.exe

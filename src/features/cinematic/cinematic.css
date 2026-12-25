@@ -1,0 +1,491 @@
+/* Isolated styles for MusicXO Cinematic Mode — GPU-composited transform, opacity & filter only */
+
+:root {
+  --cinematic-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --cinematic-ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --cinematic-ease-punch: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes cinematicEnter {
+  from {
+    opacity: 0;
+    transform: scale(1.016);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.cinematic-overlay-root {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  overflow: hidden;
+  background-color: #02050d;
+  color: #f8fafc;
+  user-select: none;
+  animation: cinematicEnter 320ms var(--cinematic-ease-out) forwards;
+  transition: opacity 280ms var(--cinematic-ease-out), transform 300ms var(--cinematic-ease-out);
+  will-change: opacity, transform;
+}
+
+.cinematic-overlay-root.is-exiting {
+  animation: none;
+  opacity: 0;
+  transform: scale(0.99);
+  pointer-events: none;
+}
+
+/* Display typography matching atmospheric wide-screen kinetic stage */
+.cinematic-kinetic-display {
+  font-family:
+    'SF Pro Display',
+    'Segoe UI Variable Display',
+    'Segoe UI',
+    system-ui,
+    -apple-system,
+    sans-serif;
+  font-optical-sizing: auto;
+  letter-spacing: -0.04em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+/* True 3D perspective stage for simultaneous multi-layer spatial typography */
+.cinematic-spatial-stage,
+.cinematic-stage-persp {
+  perspective: 1100px;
+  perspective-origin: 50% 50%;
+  transform-style: preserve-3d;
+}
+
+/* Unified GPU flight layer: smoothly carries nodes across depth roles without remounting */
+.cinematic-spatial-flight {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-style: preserve-3d;
+  transform-origin: center center;
+  will-change: transform, opacity, filter;
+}
+
+/* 60fps wobble & float layer driven by rAF CSS variables (never transitions transform!) */
+.cinematic-spatial-wobble-node {
+  display: inline-block;
+  position: relative;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  transform-origin: center center;
+  transform: translate3d(var(--wobble-x, 0px), var(--wobble-y, 0px), 0)
+    rotate(var(--wobble-rot, 0deg));
+  transition:
+    color var(--cin-fade-ms, 340ms) ease-out,
+    text-shadow var(--cin-fade-ms, 340ms) ease-out;
+}
+
+.cinematic-spatial-wobble-node.is-clickable {
+  cursor: pointer;
+}
+
+.cinematic-spatial-wobble-node:focus {
+  outline: none;
+}
+
+.cinematic-spatial-wobble-node:focus-visible {
+  outline: 2px solid rgba(191, 219, 254, 0.58);
+  outline-offset: 8px;
+  border-radius: 10px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cinematic-spatial-wobble-node.is-clickable:hover {
+    filter: brightness(1.12);
+  }
+}
+
+/* One-shot opacity entrance on initial mount of newly appearing background words */
+@keyframes cinematicSpatialNodeAppear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.cinematic-spatial-appear {
+  display: inline-block;
+  animation: cinematicSpatialNodeAppear var(--cin-fade-ms, 340ms) ease-out both;
+}
+
+/* Interactive clickable lyric words & lines for line-synced mode (NO rectangular boxes/cards) */
+.cinematic-word-token {
+  display: inline-block;
+  position: relative;
+  vertical-align: baseline;
+  transition:
+    color 200ms var(--cinematic-ease-out),
+    opacity 220ms var(--cinematic-ease-out),
+    transform 240ms var(--cinematic-ease-out),
+    filter 240ms var(--cinematic-ease-out);
+  will-change: transform, opacity;
+}
+
+.cinematic-word-token.is-clickable,
+.cinematic-kinetic-word-btn {
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.cinematic-kinetic-word-btn:focus,
+.cinematic-word-token:focus {
+  outline: none;
+}
+
+.cinematic-kinetic-word-btn:focus-visible,
+.cinematic-word-token:focus-visible {
+  outline: 2px solid rgba(191, 219, 254, 0.55);
+  outline-offset: 6px;
+  border-radius: 8px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cinematic-word-token.is-clickable:hover {
+    opacity: 0.96;
+  }
+  .cinematic-kinetic-word-btn:hover {
+    opacity: 0.95;
+  }
+}
+
+/* ============================================================================
+   KINETIC WORD ENTRANCE / EXIT KEYFRAMES (cinematic-focus & preset choreography)
+   ============================================================================ */
+
+@keyframes cinematicWordFocusIn {
+  from {
+    opacity: 0.14;
+    transform: translate3d(0, var(--cin-enter-y, -16px), 0) scale(var(--cin-enter-scale, 0.76));
+    filter: blur(var(--cin-enter-blur, 5px));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes cinematicWordFocusExit {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, var(--cin-exit-y, 4px), 0) scale(var(--cin-exit-scale, 1.18));
+    filter: blur(var(--cin-exit-blur, 8px));
+  }
+}
+
+@keyframes cinematicStackStepIn {
+  from {
+    opacity: 0.15;
+    transform: translate3d(0, -10px, 0) scale(0.92);
+  }
+  to {
+    opacity: var(--cin-target-opacity, 0.55);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes cinematicLineFocusIn {
+  from {
+    opacity: 0.25;
+    transform: translate3d(0, var(--cin-enter-y, -10px), 0) scale(0.91);
+    filter: blur(var(--cin-enter-blur, 4.5px));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes cinematicWordRiseIn {
+  from {
+    opacity: 0.2;
+    transform: translate3d(0, 16px, 0) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes cinematicWordRiseExit {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0) scale(0.94);
+    filter: blur(4px);
+  }
+}
+
+@keyframes cinematicWordCascadeIn {
+  from {
+    opacity: 0.3;
+    transform: translate3d(14px, 0, 0) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes cinematicWordPunchIn {
+  0% {
+    opacity: 0.35;
+    transform: translate3d(0, 2px, 0) scale(0.86);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(0, -1px, 0) scale(1.07);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes cinematicWordSwellIn {
+  from {
+    opacity: 0.28;
+    transform: scale(0.91);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.cinematic-word-focus-enter {
+  animation: cinematicWordFocusIn var(--cin-enter-dur, 240ms) var(--cinematic-ease-out) both;
+  will-change: transform, opacity, filter;
+}
+
+.cinematic-word-focus-exit {
+  animation: cinematicWordFocusExit var(--cin-exit-dur, 260ms) var(--cinematic-ease-soft) forwards;
+  will-change: transform, opacity, filter;
+  pointer-events: none;
+}
+
+.cinematic-stack-step-in {
+  animation: cinematicStackStepIn var(--cin-enter-dur, 240ms) var(--cinematic-ease-out) both;
+  will-change: transform, opacity;
+}
+
+.cinematic-line-focus-enter {
+  animation: cinematicLineFocusIn var(--cinematic-line-dur, 420ms) var(--cinematic-ease-out) both;
+  will-change: transform, opacity, filter;
+}
+
+.cinematic-word-rise-enter {
+  animation: cinematicWordRiseIn var(--cin-enter-dur, 240ms) var(--cinematic-ease-out) both;
+}
+
+.cinematic-word-rise-exit {
+  animation: cinematicWordRiseExit var(--cin-exit-dur, 250ms) var(--cinematic-ease-soft) forwards;
+  pointer-events: none;
+}
+
+.cinematic-word-cascade-enter {
+  animation: cinematicWordCascadeIn var(--cin-enter-dur, 220ms) var(--cinematic-ease-out) both;
+}
+
+.cinematic-word-punch-enter {
+  animation: cinematicWordPunchIn var(--cin-enter-dur, 240ms) var(--cinematic-ease-punch) both;
+}
+
+.cinematic-word-swell-enter {
+  animation: cinematicWordSwellIn var(--cin-enter-dur, 260ms) var(--cinematic-ease-soft) both;
+}
+
+/* 60fps wordProgress luminance breath layer (opacity only — compositor safe) */
+.cinematic-word-progress-sheen {
+  opacity: calc(0.18 + 0.82 * var(--word-progress, 0));
+  transition: opacity 80ms linear;
+}
+
+/* Line choreography */
+.cinematic-line-block {
+  transition:
+    opacity var(--cinematic-line-dur, 460ms) var(--cinematic-ease-out),
+    transform var(--cinematic-line-dur, 460ms) var(--cinematic-ease-out),
+    filter var(--cinematic-line-dur, 460ms) var(--cinematic-ease-out);
+  will-change: transform, opacity;
+}
+
+/* Breathing instrumental / intro indicators */
+@keyframes cinematicBreathPulse {
+  0%,
+  100% {
+    opacity: 0.28;
+    transform: scale(0.84);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scale(1.12);
+  }
+}
+
+.cinematic-breath-dot {
+  animation: cinematicBreathPulse 2.2s var(--cinematic-ease-soft) infinite;
+  will-change: transform, opacity;
+}
+
+/* Tactile buttons & drawer chrome */
+.cinematic-tactile-btn {
+  transition:
+    transform 160ms var(--cinematic-ease-out),
+    opacity 180ms var(--cinematic-ease-out),
+    background-color 180ms var(--cinematic-ease-out),
+    border-color 180ms var(--cinematic-ease-out);
+}
+
+.cinematic-tactile-btn:focus {
+  outline: none;
+}
+
+.cinematic-tactile-btn:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.55);
+  outline-offset: 2px;
+}
+
+.cinematic-tactile-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.cinematic-drawer-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.cinematic-drawer-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.cinematic-drawer-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.cinematic-drawer-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 9999px;
+}
+
+.cinematic-drawer-panel {
+  background: rgba(10, 9, 18, 0.78);
+  backdrop-filter: blur(28px) saturate(145%);
+  -webkit-backdrop-filter: blur(28px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 24px 72px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition:
+    opacity 260ms var(--cinematic-ease-out),
+    transform 300ms var(--cinematic-ease-out);
+  will-change: opacity, transform;
+}
+
+/* Reduced motion: drop transform/blur choreography, preserve clean opacity crossfades */
+@keyframes cinematicReducedFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cinematicReducedFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes cinematicReducedStackFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: var(--cin-target-opacity, 0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cinematic-overlay-root,
+  .cinematic-line-block,
+  .cinematic-word-token,
+  .cinematic-drawer-panel,
+  .cinematic-tactile-btn {
+    animation-duration: 120ms !important;
+    transition-duration: 120ms !important;
+  }
+
+  .cinematic-spatial-flight {
+    transition-property: opacity !important;
+    transition-duration: 140ms !important;
+    filter: none !important;
+  }
+
+  .cinematic-spatial-wobble-node {
+    transform: none !important;
+    transition-duration: 120ms !important;
+  }
+
+  .cinematic-spatial-appear {
+    animation-duration: 140ms !important;
+  }
+
+  .cinematic-word-focus-enter,
+  .cinematic-line-focus-enter,
+  .cinematic-word-rise-enter,
+  .cinematic-word-cascade-enter,
+  .cinematic-word-punch-enter,
+  .cinematic-word-swell-enter {
+    animation-name: cinematicReducedFadeIn !important;
+    animation-duration: 120ms !important;
+    filter: none !important;
+  }
+
+  .cinematic-stack-step-in {
+    animation-name: cinematicReducedStackFadeIn !important;
+    animation-duration: 120ms !important;
+    filter: none !important;
+  }
+
+  .cinematic-word-focus-exit,
+  .cinematic-word-rise-exit {
+    animation-name: cinematicReducedFadeOut !important;
+    animation-duration: 120ms !important;
+    filter: none !important;
+  }
+
+  .cinematic-breath-dot {
+    animation: none !important;
+    opacity: 0.55;
+  }
+}

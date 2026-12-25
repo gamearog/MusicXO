@@ -1,0 +1,976 @@
+Historical snapshot, October 2026. See docs/BACKEND_MECHANICS.md for current behavior.
+
+==================================================
+MUSICXO — COMPLETE BACKEND MECHANICS & TECHNICAL AUDIT
+==================================================
+Document Type: Technical Architecture & Audio Pipeline Audit
+Target Application: musicXO Desktop (v1.0.0)
+Date: 2026-10-06
+Inspection Scope: Complete Repository & Runtime Execution Paths
+Status: Read-Only Audit (No Source Code Modified)
+
+
+==================================================
+1. PROJECT OVERVIEW
+==================================================
+
+musicXO is a desktop music player application built as an Electron desktop executable targeting Windows (x64). It provides a streaming interface with search, recommendations, personalized feeds, playlists, synchronized lyrics, dynamic ambient lighting, and multiple player presentation themes (mini player and full-screen player).
+
+The application does not host or store music files on proprietary servers. Instead, it operates as a specialized client application that interfaces with public and unofficial YouTube Music web endpoints for catalog metadata, algorithmic recommendations, and audio stream resolution. Synchronized lyrics are sourced from LRCLIB, and dynamic UI palettes are generated client-side from album artwork via the HTML Canvas API.
+
+
+==================================================
+2. TECHNOLOGY STACK
+==================================================
+
+[Core Frameworks & Runtimes]
+- Runtime: Node.js (v24/v25) embedded within Electron
+- Desktop Shell: Electron v44.5.1
+- Frontend Framework: React v19.2.8 with React DOM v19.2.8
+- Build System & Bundler: Vite v8.3.1 with @vitejs/plugin-react
+- Electron Bundling: vite-plugin-electron & vite-plugin-electron-renderer
+- Application Packager: electron-builder v26.15.3
+
+[Styling & UI]
+- CSS Framework: Tailwind CSS v3.4.19
+- PostCSS: postcss v8.5.8, autoprefixer v10.6.1
+- Iconography: lucide-react v1.49.0
+- Utility Classes: clsx v2.1.1
+
+[Media, Extraction & Native Utilities]
+- YouTube Engine: youtubei.js v18.1.0 (LuanRT/YouTube.js Innertube wrapper)
+- Legacy / Secondary Media Library: @distube/ytdl-core v4.16.12 (present in package.json dependencies)
+- Native Volume Binary: electron/bin/volume.exe (standalone C/C++ helper executed via child_process.execFile for Windows master audio integration)
+
+[Languages & Configuration]
+- Language: TypeScript v5.9.3 (strict target ES2023)
+- Module System: ECMAScript Modules (ESM, "type": "module" in package.json)
+- Linter: oxlint v1.81.0
+
+
+==================================================
+3. COMPLETE ARCHITECTURE
+==================================================
+
+musicXO is structured according to the Electron two-process architecture model:
+
+1. Electron Main Process (Node.js runtime):
+   - Entry point: electron/main.ts (bundled to dist-electron/main.js).
+   - Manages OS window creation (BrowserWindow with frameless custom titlebar).
+   - Manages network header interception via session.defaultSession.webRequest to bypass GoogleVideo origin restrictions.
+   - Hosts the stream resolution engine (electron/innertubeMain.ts) using youtubei.js.
+   - Interfaces with native Windows volume using child_process (electron/systemVolume.ts).
+   - Exposes IPC channels to the renderer via Electron Preload script (electron/preload.cjs).
+
+2. Electron Renderer Process (Chromium browser runtime):
+   - Entry point: src/main.tsx -> src/App.tsx.
+   - Renders React UI tree, pages, navigation, player components, and responsive panels.
+   - Manages playback state, queue, lyrics, and history via PlayerContext (src/context/PlayerContext.tsx).
+   - Interacts with YouTube Music Innertube API directly via browser fetch for catalog search, browse feeds, and radio playlists (src/services/innertube.ts).
+   - Delegates audio stream resolution to the Main Process via window.electronAPI.resolveStream(videoId).
+   - Streams audio directly into an HTML5 Audio object (new Audio()) via direct googlevideo.com HTTPS URLs.
+
+
+==================================================
+4. FRONTEND ARCHITECTURE
+==================================================
+
+- Root Component: src/App.tsx
+  - Layout Structure: TitleBar (frameless drag header), Content Area (main), PlayerBar (mini player), FloatingNavPill (navigation), FullScreenPlayer (modal), RightSideWorkspace (collapsible drawer for Queue and Synced Lyrics).
+  - Navigation State: activeTab ('home' | 'explore' | 'search' | 'library' | 'settings'), selectedCollectionId (for Album/Playlist/Artist drilldowns).
+
+- Context Providers:
+  - PlayerProvider (src/context/PlayerContext.tsx): Holds singleton HTMLAudioElement, playback state (isPlaying, isLoading, currentTime, duration, volume), queue, history, lyrics, repeat/shuffle modes.
+  - ContextMenuProvider (src/context/ContextMenuContext.tsx): Global right-click context menu for tracks (Play, Add to Queue, Like, Go to Artist/Album).
+
+- Pages:
+  - HomePage (src/pages/HomePage.tsx): Personalized sections, Mood chips, Recently Played, Recommended rows.
+  - ExplorePage (src/pages/ExplorePage.tsx): Trending music, Charts, New releases.
+  - SearchPage (src/pages/SearchPage.tsx): Search input, real-time suggestions, category filter tabs (all, songs, videos, albums, artists, playlists), search history tags.
+  - LibraryPage (src/pages/LibraryPage.tsx): Liked songs, custom playlists, listening history.
+  - CollectionPage (src/pages/CollectionPage.tsx): Dynamic album, playlist, or artist browse view.
+  - SettingsPage (src/pages/SettingsPage.tsx): Audio normalization, force Opus, glass blur, dynamic theme, accent colors, system volume sync.
+
+
+==================================================
+5. BACKEND ARCHITECTURE
+==================================================
+
+There is NO independent remote HTTP server or backend API daemon (no Express, NestJS, FastAPI, Django, Go, or Rails server).
+The "backend" of musicXO consists entirely of the Electron Main Process running locally on the user's computer.
+
+IPC Communication Bridge (electron/preload.cjs):
+- 'resolve-stream' (IPC Invoke -> ipcMain.handle) -> calls resolveStreamMain(videoId, forceOpus) in electron/innertubeMain.ts.
+- 'get-system-volume' (IPC Invoke -> ipcMain.handle) -> calls getSystemVolume() in electron/systemVolume.ts.
+- 'set-system-volume' (IPC Invoke -> ipcMain.handle) -> calls setSystemVolume(volume).
+- 'get-system-muted' (IPC Invoke -> ipcMain.handle) -> calls getSystemMuted().
+- 'set-system-muted' (IPC Invoke -> ipcMain.handle) -> calls setSystemMuted(muted).
+- 'window-minimize', 'window-maximize', 'window-close', 'window-is-maximized' -> OS window controls.
+
+Main Process Interceptors:
+- session.defaultSession.webRequest.onBeforeSendHeaders:
+  Filters all HTTP requests whose destination URL includes "googlevideo.com".
+  Removes 'origin', 'referer', and all 'sec-*' browser headers.
+  Injects a standard desktop Chrome User-Agent header:
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36'
+- session.defaultSession.webRequest.onHeadersReceived:
+  Injects 'Access-Control-Allow-Origin: *', 'Access-Control-Allow-Methods: GET, HEAD, OPTIONS', and exposes 'Content-Length, Content-Range' on googlevideo.com responses to ensure Chromium's HTML5 media engine accepts partial range requests without CORS aborts.
+
+
+==================================================
+6. SEARCH FLOW
+==================================================
+
+Tracing Search for "Sochenge Tumhe Pyar":
+
+Step 1: User types in Search Input (src/pages/SearchPage.tsx)
+- Value stored in React state: `query = "Sochenge Tumhe Pyar"`.
+- useEffect debounce timer (180ms) triggers `getSearchSuggestions(query)` in `src/services/innertube.ts`.
+- Request: POST https://music.youtube.com/youtubei/v1/music/get_search_suggestions?prettyPrint=false
+  Headers: X-Goog-Api-Format-Version: 1, X-YouTube-Client-Name: 67, X-YouTube-Client-Version: 1.20260213.01.00
+  Body: { context: { client: { clientName: 'WEB_REMIX', ... } }, input: "Sochenge Tumhe Pyar" }
+- Suggestions received and rendered in autocomplete list.
+
+Step 2: User presses Enter or clicks Search button
+- Function called: `executeSearch("Sochenge Tumhe Pyar", activeFilter)` in SearchPage.tsx.
+- Persistent search history updated via `Storage.addSearchHistory("Sochenge Tumhe Pyar")`.
+- Function called: `searchTracks("Sochenge Tumhe Pyar", filter)` in src/services/innertube.ts.
+
+Step 3: External Network Request
+- URL: POST https://music.youtube.com/youtubei/v1/search?prettyPrint=false
+- Method: POST
+- Client Spoofing: clientName: 'WEB_REMIX', clientVersion: '1.20260213.01.00' (YouTube Music Web Client).
+- Body:
+  {
+    context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20260213.01.00', gl: 'US', hl: 'en', visitorData: ... } },
+    query: "Sochenge Tumhe Pyar",
+    params: filterParams[filter] // e.g. "EgWKAQIIAWoMEAMQBBAJEA4QChAF" for Songs
+  }
+
+Step 4: Response Transformation
+- YouTube returns Innertube JSON containing `tabbedSearchResultsRenderer -> sectionListRenderer -> musicShelfRenderer`.
+- Parsed via `parseResponsiveItem(renderer)` in src/services/innertube.ts:
+  - Video ID extracted from `playNavigationEndpoint.watchEndpoint.videoId` (e.g. "lFdSi01tpYM").
+  - Title extracted from runs[0].text ("Sochenge Tumhe Pyar").
+  - Artists extracted and sanitized via `cleanArtistList()`.
+  - Album metadata extracted if present.
+  - Duration parsed from duration text runs (e.g. "6:30" -> 390 seconds).
+  - Thumbnail URL extracted from thumbnails array and optimized via `getThumbnailUrl()`.
+- Returned to SearchPage as a structured `SearchResults` object:
+  `{ songs: Track[], videos: Track[], albums: Album[], artists: [...], playlists: [...] }`.
+
+Step 5: UI Rendering
+- Rendered into track cards and song rows with high-resolution album artwork, play buttons, and contextual menus.
+
+
+==================================================
+7. SONG SELECTION FLOW
+==================================================
+
+When the user clicks a song card or play button:
+
+1. Click Handler in UI (e.g. src/pages/SearchPage.tsx or src/components/MusicRow.tsx):
+   Invokes `playTrack(track, queue)` exposed by `usePlayer()` (src/context/PlayerContext.tsx).
+
+2. Track ID Validation & Auto-Repair (src/context/PlayerContext.tsx -> loadAndPlayTrack):
+   - The selected Track object contains:
+     `{ id: 'lFdSi01tpYM', title: 'Sochenge Tumhe Pyar', artists: [...], thumbnailUrl: '...', duration: 390 }`.
+   - The engine validates if `track.id` is a valid 11-character YouTube video ID.
+   - If a non-standard ID or slug is detected, it auto-repairs the ID by checking `track.thumbnailUrl` (which embeds `/vi/{id}/`) or performing a fallback search query.
+
+3. Context & State Updates:
+   - `setCurrentTrack(track)`
+   - `setCurrentTime(0)`
+   - `setDuration(track.duration || 0)`
+   - `setIsLoading(true)`
+   - `Storage.addToHistory(track)` saves track to localStorage history.
+   - `RecommendationEngine.startSession(track)` starts a new autoplay recommendation session.
+
+4. Dynamic Theme Trigger (src/services/colorExtractor.ts):
+   - `extractAndApplyTheme(track.thumbnailUrl)` loads the album artwork onto an off-screen HTML Canvas, calculates dominant RGB/HSL color clusters, and updates root CSS variables (--accent, --theme-bg, --theme-glow).
+
+5. Audio Resolution Trigger:
+   - Calls `resolveStream(track.id, settings.forceOpus)` (src/services/innertube.ts).
+
+
+==================================================
+8. METADATA FLOW
+==================================================
+
+- Source: YouTube Music Innertube API endpoints (`/search`, `/browse`, `/next`).
+- Extraction:
+  - Track ID: parsed from `watchEndpoint.videoId`.
+  - Track Title: parsed from `title.runs[0].text`.
+  - Artists: parsed from `subtitle.runs` or `longBylineText.runs` where navigationEndpoint contains `browseEndpoint.browseId` starting with `UC`.
+  - Sanitization: Cleaned through `cleanArtistList()` (src/utils/artist.ts), which strips view counts, "Song", "Video", extra commas, and bullet characters.
+  - Duration: parsed from lengthText (e.g. "3:45" converted to 225 seconds).
+  - Explicit Badge: parsed from `badges[].musicInlineBadgeRenderer.icon.iconType === 'MUSIC_EXPLICIT_BADGE'`.
+- Windows System Media Transport Controls (SMTC):
+  Synchronized via HTML5 `navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album, artwork })` in src/context/PlayerContext.tsx.
+
+
+==================================================
+9. ARTWORK FLOW
+==================================================
+
+- Source: Google / YouTube Image CDNs (`lh3.googleusercontent.com`, `i.ytimg.com`, `yt3.ggpht.com`).
+- Transformation Utility: `getThumbnailUrl(url, size)` in src/utils/thumbnail.ts:
+  - For `googleusercontent.com`: Appends dynamic sizing query `=w{size}-h{size}-l90-rj` (e.g. =w360-h360-l90-rj).
+  - For `i.ytimg.com`: Upgrades image path from `default.jpg` or `mqdefault.jpg` to `hqdefault.jpg` or `maxresdefault.jpg`.
+  - For `yt3.ggpht.com`: Appends `=s{size}`.
+- Delivery: Loaded directly by Chromium `<img>` tags.
+- Fallback: `src/components/SongImage.tsx` provides multi-stage image error recovery with placeholder fallbacks.
+- Local Storage: Artwork images are NOT stored locally on disk. URLs are stored in localStorage alongside track metadata.
+
+
+==================================================
+10. AUDIO SOURCE FLOW
+==================================================
+
+Exact origin of audio streams:
+
+1. Catalog Identification:
+   Every playable track corresponds to a YouTube Video ID (an 11-character alphanumeric identifier such as `lFdSi01tpYM`).
+
+2. Stream Provider:
+   The audio streams originate directly from YouTube's media server infrastructure (`*.googlevideo.com`).
+
+3. Extractor Library:
+   The application uses `youtubei.js` (LuanRT/YouTube.js) running in the Electron Main process.
+
+4. API Endpoint:
+   POST https://www.youtube.com/youtubei/v1/player
+   Using spoofed client context: `ClientType.VISIONOS` (Apple Vision Pro YouTube client), with automatic fallback to `ClientType.ANDROID_VR` (Meta Quest Oculus client) and `ClientType.IOS`.
+
+5. Stream Formats:
+   - AAC Audio: itag 140, MIME type `audio/mp4; codecs="mp4a.40.2"`, audio bitrate ~130 kbps, sampling rate 44.1 kHz.
+   - Opus Audio: itag 251, MIME type `audio/webm; codecs="opus"`, audio bitrate ~148-160 kbps, sampling rate 48.0 kHz.
+
+6. Deciphering Mechanism:
+   YouTube protects direct streaming URLs using signature ciphers and n-transform ciphers (nsig). The `chosen.decipher(yt.session.player)` method executes the player's JavaScript deobfuscation algorithms to generate an authorized HTTPS media URL.
+
+
+==================================================
+11. AUDIO STREAM RESOLUTION
+==================================================
+
+Execution Path:
+
+Function: `resolveStreamMain(videoId, forceOpus)`
+Source File: `electron/innertubeMain.ts`
+Caller: `ipcMain.handle('resolve-stream')` in `electron/main.ts` triggered by `window.electronAPI.resolveStream()` in `src/services/innertube.ts`.
+
+Inputs:
+- `videoId: string` (e.g. "lFdSi01tpYM")
+- `forceOpus: boolean` (default: false, or true if user toggles "Force Opus" in Settings)
+
+Processing Steps:
+1. Memory Cache Lookup:
+   Checks `streamCache.get('${videoId}_${forceOpus}')`.
+   If cached entry exists and age < 3 hours (`CACHE_TTL_MS`), returns cached stream object immediately (< 1ms).
+2. Client Initialization:
+   Maintains a singleton `Innertube` instance initialized with `ClientType.VISIONOS`.
+3. Fetch Video Data:
+   Executes `await yt.getBasicInfo(videoId)`.
+4. Format Selection:
+   Filters `streaming_data.adaptive_formats` for items where `f.has_audio === true`.
+   If `forceOpus` is true: selects itag 251 (Opus/WebM).
+   If `forceOpus` is false: selects itag 140 (AAC/MP4) or highest available bitrate audio format.
+5. Cipher Deciphering:
+   Executes `await chosen.decipher(yt.session.player)`.
+   Produces the fully qualified, signed URL on `*.googlevideo.com`.
+6. Result Assembly:
+   Returns `{ url, mimeType, bitrate, itag, duration, loudnessDb }`.
+7. Cache Storage:
+   Saves to `streamCache` with timestamp.
+
+
+==================================================
+12. PLAYBACK ENGINE
+==================================================
+
+Component: HTML5 Audio Engine embedded in React
+Source File: `src/context/PlayerContext.tsx`
+
+Audio Element Creation:
+- Instantiated once on application mount inside `useEffect`:
+  `const audio = new Audio();`
+  `audio.preload = 'auto';`
+  `audioRef.current = audio;`
+  `window.__echoAudio = audio;` (attached to window for diagnostics).
+
+Playback Mechanism:
+- When a track is loaded in `loadAndPlayTrack(track)`:
+  `audio.src = stream.url;`
+  `audio.currentTime = 0;`
+  `audio.load();`
+  `const playPromise = audio.play();`
+  `if (playPromise !== undefined) await playPromise;`
+
+Event Listeners Bound to Native Audio:
+- `timeupdate` -> updates `currentTime` state, drives millisecond-synced lyrics highlighting.
+- `loadedmetadata` -> updates `duration = audio.duration`, clears `isLoading` state.
+- `canplay` -> clears `isLoading` state.
+- `play` -> sets `isPlaying = true`.
+- `pause` -> sets `isPlaying = false`.
+- `ended` -> triggers `handleEnded()`:
+  - If repeat mode is 'one': resets `audio.currentTime = 0` and restarts playback.
+  - If repeat mode is 'off' or 'all': automatically calls `next()` to advance the queue.
+- `error` -> logs native audio error codes and resets loading/playing state.
+
+Seeking:
+- `seek(time)`: Sets `audio.currentTime = time` directly. Chromium sends an HTTP 206 Partial Content Range request to `googlevideo.com` for the corresponding byte offset.
+
+Audio Normalization:
+- If `settings.audioNormalization` is enabled and `stream.loudnessDb` is present:
+  Calculates headroom factor: `Math.pow(10, -stream.loudnessDb / 20)`.
+  Scales `audio.volume` between 0.4 and 0.96 to prevent digital clipping.
+
+
+==================================================
+13. QUEUE SYSTEM
+==================================================
+
+Source File: `src/context/PlayerContext.tsx`
+State:
+- `queue: Track[]`
+- `queueIndex: number`
+- `originalQueueRef: React.MutableRefObject<Track[]>`
+
+Behavior:
+1. Explicit Queue (from Album / Playlist):
+   Clicking "Play All" on an album replaces the queue with all album tracks and starts at index 0.
+2. In-Queue Selection:
+   Clicking a track already present in `queue` updates `queueIndex` without resetting or clearing remaining tracks.
+3. Single Track Selection (from Home / Search):
+   Initializes queue with `[track]` at index 0, starts recommendation session, and invokes Autoplay to asynchronously append 10 similar tracks.
+4. Drag and Drop:
+   Tracks can be dragged and reordered in `QueueDrawer.tsx` / `RightSideWorkspace.tsx`.
+5. Persistence:
+   If `settings.persistentQueue` is enabled, queue and active index are serialized to `localStorage` under key `echo_persistent_queue`.
+
+
+==================================================
+14. NEXT / PREVIOUS SYSTEM
+==================================================
+
+Source File: `src/context/PlayerContext.tsx`
+
+`next()`:
+- If `queueIndex + 1 < queue.length`:
+  Advances `queueIndex` by 1 and calls `loadAndPlayTrack(queue[queueIndex + 1])`.
+- If at end of queue and repeat mode is 'all':
+  Loops back to index 0.
+- Autoplay Queue Expansion:
+  When remaining songs in queue <= 4, triggers `checkAndExpandQueue()`. Calls `RecommendationEngine.getRecommendations()` to fetch another batch of 10 tracks and appends them seamlessly.
+- Prewarming:
+  Immediately after starting track N, calls `resolveStream(nextSong.id)` in the background to pre-cache the next song's audio URL into memory.
+
+`prev()`:
+- If `audio.currentTime > 3`:
+  Restarts current song from beginning (`audio.currentTime = 0`).
+- If `audio.currentTime <= 3` and `queueIndex > 0`:
+  Steps back to `queue[queueIndex - 1]`.
+
+
+==================================================
+15. LYRICS SYSTEM
+==================================================
+
+Source File: `src/services/lyrics.ts`
+External Service: LRCLIB (https://lrclib.net)
+
+Process:
+1. Title and Artist Sanitization:
+   - `cleanTitle(title)`: Uses regex patterns from LrcLib.kt to remove bracketed labels like "(Official Video)", "[Remix]", "(feat. ...)", etc.
+   - `cleanArtist(artist)`: Strips "Video, " prefixes and secondary artists.
+2. Network Request 1 (Exact Match):
+   GET https://lrclib.net/api/get?track_name={title}&artist_name={artist}&duration={duration}
+3. Network Request 2 (Search Fallback):
+   GET https://lrclib.net/api/search?q={artist}%20{title}
+4. Parsing:
+   - If `syncedLyrics` exists: parsed via `parseLrc(lrcText)` using regex `/\[(\d{2}):(\d{2})\.(\d{2,3})\]/g` into array of `{ time: number; text: string }`.
+   - If only `plainLyrics` exists: stored as plain text string.
+5. Real-Time Synchronization:
+   The `timeupdate` event on the HTMLAudioElement continuously checks `audio.currentTime` against `lyrics[i].time` and updates `activeLyricIndex` to highlight the current line with smooth auto-scrolling in `SyncedLyrics.tsx`.
+
+
+==================================================
+16. RECENTLY PLAYED SYSTEM
+==================================================
+
+Source Files: `src/services/storage.ts`, `src/context/PlayerContext.tsx`, `src/pages/HomePage.tsx`
+
+1. Recording:
+   Whenever a track begins playback in `loadAndPlayTrack(track)`, `Storage.addToHistory(track)` is invoked.
+   - Existing occurrences of the track are filtered out (deduplication).
+   - Track is placed at the front of the list (`unshift`).
+   - Stored in browser `localStorage` under key `echo_listening_history` (capped at 100 tracks).
+2. Presentation:
+   On the Home page, `generatePersonalizedSections()` reads history from `Storage.getHistory()`.
+   If history has fewer than 24 songs, it is padded with verified popular songs to ensure the horizontal `MusicRow` remains scrollable beyond the viewport.
+
+
+==================================================
+17. RECOMMENDATION SYSTEM
+==================================================
+
+Source File: `src/services/recommendationEngine.ts`
+
+Architecture:
+- Client-Side Session State: `AutoplaySession`
+  Tracks `playedSongIds`, `queuedSongIds`, `skippedSongIds`, `skippedArtists`, `likedArtists`, `historyArtists`, `artistFrequency`, and `continuationToken`.
+- Seed Discovery:
+  Initiated using the playing track's video ID.
+- Upstream Service:
+  Calls `getRadioQueue(seedId, continuationToken)` in `src/services/innertube.ts`.
+  Request: POST https://music.youtube.com/youtubei/v1/next
+  Body: `{ context: { ... }, isAudioOnly: true, playlistId: "RDAMVM" + videoId }`
+  (Uses YouTube Music's algorithmic Automix radio playlist format `RDAMVM{videoId}`).
+- Client-Side Filtering & Scoring:
+  1. Deduplication: Rejects songs whose video ID is in `playedSongIds` or `queuedSongIds`.
+  2. Normalization: Rejects songs matching a normalized title+artist signature (`normalizeSignature(title, artist)`).
+  3. Negative Feedback: Rejects artists present in `skippedArtists` (populated when a user skips a song within 30 seconds or clicks "Not Interested").
+  4. Duration Filtering: Discards items < 45 seconds (sound bites) or > 15 minutes (podcasts/DJ sets).
+  5. Artist Diversity: Penalizes artists who appear more than twice in the current session.
+
+
+==================================================
+18. DATABASE / STORAGE
+==================================================
+
+- Traditional Database: None. There is no SQLite, PostgreSQL, MySQL, Redis, or MongoDB instance.
+- IndexedDB: Not detected in the inspected code.
+- Cache Storage API: Not detected in the inspected code.
+- File System Storage:
+  - Audio files: None written to disk.
+  - Configuration: None written directly to disk via Node.js fs, except standard Electron user data created by Chromium (cookies, GPU cache, Local Storage files in `%APPDATA%/musicXO`).
+
+
+==================================================
+19. CACHE MECHANISM
+==================================================
+
+1. Main Process Stream Cache (electron/innertubeMain.ts):
+   - Mechanism: JavaScript in-memory `Map<string, { stream: any; timestamp: number }>`
+   - Key: `${videoId}_${forceOpus}`
+   - TTL: 3 hours (`CACHE_TTL_MS = 3 * 60 * 60 * 1000`)
+   - Data Cached: Stream URL, mimeType, bitrate, itag, duration, loudnessDb.
+
+2. Renderer Stream Cache (src/services/innertube.ts):
+   - Mechanism: JavaScript in-memory `Map<string, StreamData>`
+   - Key: `${videoId}_${forceOpus}`
+   - Purpose: Eliminates duplicate IPC messages within the same renderer session.
+
+3. Visitor Data Cache (electron/innertubeMain.ts & src/services/innertube.ts):
+   - Variable: `cachedVisitorData: string | null`
+   - Scraped from `https://music.youtube.com/sw.js_data` to bypass visitor identification checks.
+
+
+==================================================
+20. LOCAL STORAGE
+==================================================
+
+All user persistence uses standard browser `window.localStorage` managed in `src/services/storage.ts`:
+
+1. `echo_liked_songs`: JSON array of Track objects liked by the user.
+2. `echo_listening_history`: JSON array of up to 100 most recently played Track objects.
+3. `echo_user_settings`: JSON object storing `EchoSettings` (theme, accent color, glass blur, audio normalization, force Opus, system volume sync, autoplay, etc.).
+4. `echo_custom_playlists`: JSON array of user-created playlists `{ id, name, tracks: Track[] }`.
+5. `echo_persistent_queue`: JSON object storing `{ queue: Track[], index: number }`.
+6. `echo_search_history`: JSON array of up to 15 recent search strings.
+
+
+==================================================
+21. EXTERNAL SERVICES
+==================================================
+
+SERVICE: YouTube Music Innertube API
+PURPOSE: Music search, browse feeds, album/playlist metadata, algorithmic radio queue
+CALLED FROM: Renderer process (src/services/innertube.ts)
+REQUEST TYPE: HTTPS POST
+DOMAINS: music.youtube.com
+DATA SENT: Search queries, browseIds, videoIds, spoofed client metadata (WEB_REMIX)
+DATA RECEIVED: Innertube JSON renderer structures
+DIRECT CLIENT OR BACKEND: Direct from Renderer process
+AUTHENTICATION REQUIRED: None (Public anonymous client context with visitorData)
+
+SERVICE: YouTube Video Player Endpoint
+PURPOSE: Playable audio stream resolution and format deciphering
+CALLED FROM: Main Process (electron/innertubeMain.ts via youtubei.js)
+REQUEST TYPE: HTTPS POST
+DOMAINS: www.youtube.com
+DATA SENT: videoId, client context (VISIONOS, ANDROID_VR, or IOS)
+DATA RECEIVED: Video streamingData (adaptiveFormats, cipher signatures)
+DIRECT CLIENT OR BACKEND: Electron Main Process
+AUTHENTICATION REQUIRED: None
+
+SERVICE: Google Video Media CDN
+PURPOSE: Actual media delivery (streaming audio chunks)
+CALLED FROM: Chromium media engine (HTMLAudioElement in Renderer)
+REQUEST TYPE: HTTPS GET (with HTTP Range headers)
+DOMAINS: *.googlevideo.com
+DATA SENT: Range header (e.g. bytes=0-), session URL tokens
+DATA RECEIVED: Binary audio chunks (audio/mp4 or audio/webm) via HTTP 206 Partial Content
+DIRECT CLIENT OR BACKEND: Direct from Chromium Renderer (headers modified via Electron session)
+AUTHENTICATION REQUIRED: Query parameter signed URL tokens (generated via decipher)
+
+SERVICE: LRCLIB API
+PURPOSE: Time-synchronized and plain text song lyrics
+CALLED FROM: Renderer process (src/services/lyrics.ts)
+REQUEST TYPE: HTTPS GET
+DOMAINS: lrclib.net
+DATA SENT: Track title, artist name, duration
+DATA RECEIVED: JSON with syncedLyrics (LRC string) and plainLyrics
+DIRECT CLIENT OR BACKEND: Direct from Renderer process
+AUTHENTICATION REQUIRED: None
+
+SERVICE: Google / YouTube Image CDNs
+PURPOSE: Album artwork and artist profile pictures
+CALLED FROM: Renderer process (HTML <img> elements & Canvas API)
+REQUEST TYPE: HTTPS GET
+DOMAINS: lh3.googleusercontent.com, i.ytimg.com, yt3.ggpht.com
+DATA SENT: Standard HTTP image request
+DATA RECEIVED: JPEG/WebP image binary data
+DIRECT CLIENT OR BACKEND: Direct from Renderer process
+AUTHENTICATION REQUIRED: None
+
+
+==================================================
+22. API ENDPOINTS
+==================================================
+
+Internal Electron IPC Endpoints:
+- channel: 'resolve-stream'
+  Handler: electron/main.ts -> resolveStreamMain(videoId, forceOpus)
+- channel: 'get-system-volume'
+  Handler: electron/main.ts -> getSystemVolume()
+- channel: 'set-system-volume'
+  Handler: electron/main.ts -> setSystemVolume(vol)
+- channel: 'get-system-muted'
+  Handler: electron/main.ts -> getSystemMuted()
+- channel: 'set-system-muted'
+  Handler: electron/main.ts -> setSystemMuted(muted)
+
+External HTTP Endpoints Consumed:
+- POST https://music.youtube.com/youtubei/v1/search
+- POST https://music.youtube.com/youtubei/v1/browse
+- POST https://music.youtube.com/youtubei/v1/next
+- POST https://music.youtube.com/youtubei/v1/music/get_search_suggestions
+- GET https://music.youtube.com/sw.js_data
+- POST https://www.youtube.com/youtubei/v1/player
+- GET https://lrclib.net/api/get
+- GET https://lrclib.net/api/search
+- GET https://*.googlevideo.com/videoplayback?...
+
+
+==================================================
+23. REQUEST / RESPONSE FLOWS
+==================================================
+
+1. Metadata Search Flow:
+   User Input -> SearchPage.tsx -> innertube.ts searchTracks() ->
+   POST music.youtube.com/youtubei/v1/search ->
+   JSON parsed -> Track[] -> SearchPage UI.
+
+2. Stream Resolution Flow:
+   User clicks Play -> PlayerContext.tsx loadAndPlayTrack() ->
+   window.electronAPI.resolveStream(videoId) ->
+   IPC 'resolve-stream' -> electron/main.ts ->
+   electron/innertubeMain.ts resolveStreamMain() ->
+   youtubei.js getBasicInfo(videoId) ->
+   POST www.youtube.com/youtubei/v1/player ->
+   Extract adaptiveFormats -> format.decipher(session.player) ->
+   Signed googlevideo.com URL -> IPC return to Renderer ->
+   audio.src = stream.url -> audio.play().
+
+3. Audio Chunk Streaming Flow:
+   HTMLAudioElement requests bytes ->
+   session.defaultSession.webRequest intercepts ->
+   strips Origin/Referer, sets Chrome User-Agent ->
+   GET rr*---sn-*.googlevideo.com/videoplayback?... (Range: bytes=0-1024000) ->
+   GoogleVideo returns HTTP 206 Partial Content (audio/mp4) ->
+   onHeadersReceived injects CORS headers ->
+   Chromium Media Pipeline decodes audio -> OS audio output.
+
+
+==================================================
+24. YOUTUBE / YOUTUBE MUSIC MECHANICS
+==================================================
+
+1. Does musicXO communicate with YouTube?
+   Yes.
+   Observed in code: `electron/innertubeMain.ts` and `src/services/innertube.ts`.
+
+2. Does it communicate with YouTube Music?
+   Yes.
+   Observed in code: `src/services/innertube.ts` targets `https://music.youtube.com/youtubei/v1`.
+
+3. Through which mechanism?
+   Unofficial Innertube JSON RPC endpoints using YouTube client identity emulation (`WEB_REMIX`, `VISIONOS`, `ANDROID_VR`).
+
+4. Is an official API used?
+   No. The official Google Cloud YouTube Data API v3 (requiring API keys or OAuth2 client credentials) is not used.
+
+5. Is an unofficial endpoint used?
+   Yes. Internal Innertube endpoints (`/search`, `/browse`, `/next`, `/player`) are used.
+
+6. Is scraping involved?
+   Minimal HTML scraping: `getVisitorData()` fetches `https://music.youtube.com/sw.js_data` and extracts visitor tokens via regular expressions. All primary data exchanges use JSON RPC APIs.
+
+7. Is an extractor used?
+   Yes. `youtubei.js` is used in the Electron Main process to parse player responses and decipher protected media URLs.
+
+8. Is a video ID used?
+   Yes. Every track is identified by an 11-character YouTube video ID (e.g. `lFdSi01tpYM`).
+
+9. Is an audio-only stream obtained?
+   Yes. The format selector filters for adaptive formats where `f.has_audio === true` (itag 140 for AAC, itag 251 for Opus) without video tracks.
+
+10. Is the audio stream obtained directly or through a backend?
+    The stream URL is resolved by the local Electron Main process backend via IPC; the actual audio data bytes are streamed directly by the Chromium renderer from GoogleVideo CDN.
+
+11. Is audio downloaded?
+    No. Audio is streamed on demand. No audio files are saved to the file system.
+
+12. Is audio cached?
+    The stream URL is cached in memory for 3 hours. Audio data chunks are buffered in transient browser memory by the Chromium media player, but not persisted to disk.
+
+13. Is audio stored?
+    Not detected in the inspected code.
+
+14. Does the app proxy the audio?
+    No. The Electron app intercepts HTTP headers in flight via Electron's `webRequest` API, but the audio packets travel directly from Google's CDN to Chromium without an intermediate proxy server.
+
+15. Does the browser receive a direct media URL?
+    Yes. The HTMLAudioElement `audio.src` is set directly to `https://rr*---sn-*.googlevideo.com/videoplayback?...`.
+
+16. Does the media URL expire?
+    Yes. GoogleVideo media URLs contain an `expire={unix_timestamp}` parameter (typically valid for 6 hours).
+
+17. What happens when it expires?
+    The memory cache has a 3-hour TTL (`CACHE_TTL_MS`). When a song is reloaded after cache expiration, `resolveStreamMain` automatically fetches a fresh signed URL. If playback fails while active, `togglePlay` triggers a reload.
+
+18. Does the app use an embedded YouTube player?
+    No. No iframe, no YouTube IFrame Player API, and no YouTube web player widget is embedded.
+
+19. Does the app use its own HTML audio player?
+    Yes. A headless standard HTML5 `Audio` element (`new Audio()`) is used.
+
+20. What exact component ultimately plays the audio?
+    Chromium's internal audio renderer via `HTMLAudioElement` (`audioRef.current` in `src/context/PlayerContext.tsx`).
+
+
+==================================================
+25. AUDIO URL GENERATION
+==================================================
+
+- Method: `format.decipher(yt.session.player)` inside `youtubei.js`.
+- Location: `electron/innertubeMain.ts:80-100`.
+- Process:
+  1. The player endpoint returns an obfuscated signature cipher (`s` and `sp` parameters) or an encrypted `nsig` token.
+  2. `youtubei.js` downloads or references YouTube's player JavaScript file (`base.js`).
+  3. Evaluates the player's reverse transformations (array slicing, character swapping, reversal functions).
+  4. Appends the deciphered `sig` parameter and transformed `n` parameter into the final `googlevideo.com` query string.
+
+
+==================================================
+26. AUDIO STREAM DELIVERY
+==================================================
+
+- Protocol: HTTPS
+- Format: Progressive download / Byte Range streaming (HTTP 206 Partial Content)
+- Transport: Chromium network stack issuing HTTP Range requests (`Range: bytes=X-Y`).
+- Codecs:
+  - AAC-LC (MPEG-4 Audio, itag 140, 128-130 kbps, 44.1 kHz stereo)
+  - Opus (WebM container, itag 251, 148-160 kbps, 48 kHz stereo)
+
+
+==================================================
+27. ERROR HANDLING
+==================================================
+
+1. Stream Resolution Failures:
+   - Multi-client fallback: If `ClientType.VISIONOS` fails, automatically attempts `ClientType.ANDROID_VR`, then `ClientType.IOS`.
+   - If singleton player fails, resets `innertubeInstance = null` to re-instantiate cleanly.
+2. Track ID Auto-Repair:
+   - If a track ID is malformed or invalid, `loadAndPlayTrack` extracts the real ID from its thumbnail URL or runs a search query on YouTube Music.
+3. Audio Playback Recovery:
+   - In `togglePlay()`, if `audio.src` is empty or errored, it triggers a full track reload.
+   - If `audio.play()` rejects, it catches the rejection and attempts a clean reload.
+4. Thumbnail Failures:
+   - `SongImage.tsx` uses fallback cascading image sources and renders a fallback icon if all CDNs fail.
+
+
+==================================================
+28. AUTHENTICATION
+==================================================
+
+- User Authentication: None. The application has no user accounts, login screen, passwords, JWT tokens, or OAuth2 workflows.
+- Service Authentication: None. All requests to YouTube Music, YouTube, and LRCLIB are performed anonymously without user cookies or API tokens.
+
+
+==================================================
+29. SECURITY / SECRET HANDLING
+==================================================
+
+- API Keys: None present or required in the codebase.
+- Environment Variables:
+  - None required for production operation.
+  - Development variables checked: `process.env.APP_ROOT`, `process.env.VITE_DEV_SERVER_URL`, `process.resourcesPath`.
+- Secrets Exposed: No hardcoded API keys, private keys, or passwords were detected in the source code.
+- Web Preferences in Electron:
+  - `webSecurity: false` is configured on BrowserWindow to facilitate cross-origin media streaming.
+  - `contextIsolation: true` is enabled.
+  - `nodeIntegration: false` is enforced (renderer has no direct Node.js access).
+
+
+==================================================
+30. COMPLETE DATA FLOW DIAGRAMS
+==================================================
+
+SEARCH DATA FLOW:
+
+[User Types Query]
+       │
+       ▼
+[SearchPage.tsx] ───(debounce 180ms)───► [innertube.ts: getSearchSuggestions]
+       │                                              │
+       │                                              ▼
+       │                                    [POST music.youtube.com/youtubei/v1/music/get_search_suggestions]
+       │                                              │
+       ▼                                              ▼
+[User Submits Search]                       [Autocomplete Dropdown]
+       │
+       ▼
+[innertube.ts: searchTracks()]
+       │
+       ▼
+[POST music.youtube.com/youtubei/v1/search]
+       │
+       ▼
+[Response Transformation: parseResponsiveItem()]
+       │
+       ▼
+[SearchResults State in SearchPage.tsx]
+       │
+       ▼
+[Rendered Song Cards & Music Rows]
+
+
+PLAYBACK & STREAM DATA FLOW:
+
+[User Clicks Song]
+       │
+       ▼
+[PlayerContext.tsx: playTrack() / loadAndPlayTrack()]
+       │
+       ├──────────────────────────────────────────┐
+       ▼                                          ▼
+[Extract / Auto-Repair Video ID]        [colorExtractor.ts: extractAndApplyTheme()]
+       │                                          │
+       ▼                                          ▼
+[window.electronAPI.resolveStream(videoId)]   [HTML Canvas Pixel Analysis]
+       │                                          │
+       ▼                                          ▼
+[IPC Bridge 'resolve-stream']            [Update CSS Variables: --accent, --theme-bg]
+       │
+       ▼
+[electron/main.ts: ipcMain.handle]
+       │
+       ▼
+[electron/innertubeMain.ts: resolveStreamMain()]
+       │
+       ▼
+[youtubei.js: yt.getBasicInfo(videoId)]
+       │
+       ▼
+[POST www.youtube.com/youtubei/v1/player (client: VISIONOS)]
+       │
+       ▼
+[Select Audio Format (itag 140 / 251)]
+       │
+       ▼
+[chosen.decipher(yt.session.player)]
+       │
+       ▼
+[Authorized googlevideo.com Media URL]
+       │
+       ▼ (Returns via IPC)
+[PlayerContext.tsx: audio.src = stream.url]
+       │
+       ▼
+[audio.load() & audio.play()]
+       │
+       ▼
+[Chromium Media Engine issues HTTP Range GET]
+       │
+       ▼
+[Electron session.webRequest: Strip Origin/Referer, Set Chrome User-Agent]
+       │
+       ▼
+[Direct HTTPS Request to rr*---sn-*.googlevideo.com]
+       │
+       ▼
+[GoogleVideo returns HTTP 206 Partial Content]
+       │
+       ▼
+[Electron session.webRequest: Inject Access-Control-Allow-Origin: *]
+       │
+       ▼
+[Decoded by Chromium Audio Pipeline] ──► [OS Audio Device / Speakers]
+
+
+==================================================
+31. FILE-BY-FILE IMPLEMENTATION MAP
+==================================================
+
+FILE: main.ts
+PATH: electron/main.ts
+PURPOSE: Electron Main Process entry point; manages window, webRequest header modifications, and IPC handlers.
+IMPORTANT FUNCTIONS: createWindow(), app.whenReady(), session.defaultSession.webRequest.onBeforeSendHeaders(), session.defaultSession.webRequest.onHeadersReceived(), ipcMain.handle('resolve-stream')
+CALLED BY: Electron runtime on application launch.
+CALLS: electron/innertubeMain.ts (resolveStreamMain), electron/systemVolume.ts.
+EXTERNAL SERVICES: Intercepts network traffic to *.googlevideo.com.
+DATA IN: IPC calls from renderer (videoId, volume settings).
+DATA OUT: Resolved stream objects, system volume numbers.
+
+FILE: innertubeMain.ts
+PATH: electron/innertubeMain.ts
+PURPOSE: Server-side audio stream resolver using youtubei.js.
+IMPORTANT FUNCTIONS: getInnertube(), resolveStreamMain()
+CALLED BY: electron/main.ts via IPC handler.
+CALLS: youtubei.js (Innertube.create, getBasicInfo, format.decipher).
+EXTERNAL SERVICES: www.youtube.com (POST /youtubei/v1/player).
+DATA IN: videoId (string), forceOpus (boolean).
+DATA OUT: StreamData object ({ url, mimeType, bitrate, itag, duration, loudnessDb }).
+
+FILE: preload.cjs
+PATH: electron/preload.cjs
+PURPOSE: Preload bridge script exposing safe IPC functions to the renderer context.
+IMPORTANT FUNCTIONS: contextBridge.exposeInMainWorld('electronAPI', ...)
+CALLED BY: Electron BrowserWindow on window creation.
+CALLS: ipcRenderer.send, ipcRenderer.invoke.
+EXTERNAL SERVICES: None.
+DATA IN: Calls from renderer window.electronAPI.
+DATA OUT: IPC messages forwarded to Main Process.
+
+FILE: innertube.ts
+PATH: src/services/innertube.ts
+PURPOSE: Client-side YouTube Music catalog search, browse feeds, and radio recommendations.
+IMPORTANT FUNCTIONS: getVisitorData(), resolveStream(), getSearchSuggestions(), searchTracks(), getHomeFeed(), getExploreFeed(), getAlbum(), getPlaylist(), getRadioQueue().
+CALLED BY: HomePage, SearchPage, ExplorePage, CollectionPage, AlbumPage, PlayerContext, RecommendationEngine.
+CALLS: window.electronAPI.resolveStream, fetch('https://music.youtube.com/youtubei/v1/...').
+EXTERNAL SERVICES: music.youtube.com.
+DATA IN: Query strings, browseIds, videoIds, filter flags.
+DATA OUT: SearchResults, HomeSection[], Track[], Album, PlaylistItem.
+
+FILE: PlayerContext.tsx
+PATH: src/context/PlayerContext.tsx
+PURPOSE: Central state management for music playback, audio engine lifecycle, queue, and media events.
+IMPORTANT FUNCTIONS: PlayerProvider, loadAndPlayTrack(), playTrack(), togglePlay(), seek(), next(), prev(), setVolume().
+CALLED BY: All UI player controls, song cards, context menus.
+CALLS: src/services/innertube.ts (resolveStream), src/services/storage.ts, src/services/lyrics.ts (getSyncedLyrics), src/services/colorExtractor.ts (extractAndApplyTheme), src/services/recommendationEngine.ts.
+EXTERNAL SERVICES: Directly controls HTMLAudioElement streaming from googlevideo.com.
+DATA IN: Track objects, seek time numbers, volume levels.
+DATA OUT: Playback state, current time, duration, active queue.
+
+FILE: recommendationEngine.ts
+PATH: src/services/recommendationEngine.ts
+PURPOSE: Client-side recommendation and autoplay engine with skip penalty and diversity scoring.
+IMPORTANT FUNCTIONS: RecommendationEngine.startSession(), recordPlay(), recordSkip(), recordNotInterested(), getRecommendations().
+CALLED BY: PlayerContext.tsx.
+CALLS: src/services/innertube.ts (getRadioQueue), src/services/storage.ts.
+EXTERNAL SERVICES: music.youtube.com (via getRadioQueue).
+DATA IN: Seed Track object, session feedback events.
+DATA OUT: Array of recommended Track objects.
+
+FILE: lyrics.ts
+PATH: src/services/lyrics.ts
+PURPOSE: Fetches and parses time-synchronized LRC lyrics from LRCLIB.
+IMPORTANT FUNCTIONS: cleanTitle(), cleanArtist(), parseLrc(), getSyncedLyrics().
+CALLED BY: PlayerContext.tsx.
+CALLS: fetch('https://lrclib.net/api/get'), fetch('https://lrclib.net/api/search').
+EXTERNAL SERVICES: lrclib.net.
+DATA IN: rawTitle (string), rawArtist (string), duration (number).
+DATA OUT: `{ synced: LyricLine[], plain?: string }`.
+
+FILE: storage.ts
+PATH: src/services/storage.ts
+PURPOSE: Browser localStorage wrapper for history, liked tracks, playlists, settings, and search history.
+IMPORTANT FUNCTIONS: Storage.getLikedSongs(), toggleLike(), getHistory(), addToHistory(), getSettings(), saveSettings(), getPersistentQueue(), savePersistentQueue(), getPlaylists(), addSearchHistory().
+CALLED BY: PlayerContext, HomePage, LibraryPage, SearchPage, SettingsPage, RecommendationEngine.
+CALLS: window.localStorage.
+EXTERNAL SERVICES: None.
+DATA IN: Track objects, settings partials, search query strings.
+DATA OUT: Deserialized JavaScript objects and arrays.
+
+FILE: colorExtractor.ts
+PATH: src/services/colorExtractor.ts
+PURPOSE: Client-side image pixel color sampling via Canvas API to generate dynamic atmospheric themes.
+IMPORTANT FUNCTIONS: extractAndApplyTheme(), rgbToHsl(), hslToRgb().
+CALLED BY: PlayerContext.tsx.
+CALLS: document.createElement('canvas'), window.Image.
+EXTERNAL SERVICES: Loads images from Google/YouTube CDN.
+DATA IN: imageUrl (string).
+DATA OUT: RGB object, sets document.documentElement CSS variables.
+
+FILE: systemVolume.ts
+PATH: electron/systemVolume.ts
+PURPOSE: Interacts with Windows OS master volume using an external helper binary.
+IMPORTANT FUNCTIONS: getSystemVolume(), setSystemVolume(), getSystemMuted(), setSystemMuted().
+CALLED BY: electron/main.ts via IPC handlers.
+CALLS: child_process.execFileAsync with electron/bin/volume.exe.
+EXTERNAL SERVICES: None (local executable).
+DATA IN: Volume numbers (0-100), mute booleans.
+DATA OUT: Volume numbers (0-100), mute states.
+
+
+==================================================
+32. IMPORTANT DEPENDENCIES
+==================================================
+
+- youtubei.js (v18.1.0): Core engine used in electron/innertubeMain.ts for YouTube player response fetching and signature/nsig cipher deciphering.
+- @distube/ytdl-core (v4.16.12): Present in package.json dependencies; not actively invoked on the primary stream resolution path.
+- electron (v44.5.1): Desktop application container providing Chromium, Node.js, and native OS integrations.
+- react (v19.2.8) & react-dom (v19.2.8): Declarative component UI hierarchy.
+- lucide-react (v1.49.0): Feather-based vector icon library for UI controls.
+- electron-builder (v26.15.3): Windows installer and unpacked binary packaging tool.
+
+
+==================================================
+33. KNOWN LIMITATIONS
+==================================================
+
+1. Geo-Restricted / Premium Music:
+   Because requests to YouTube are unauthenticated, songs that require YouTube Music Premium subscriptions or are blocked in the user's geographic region may fail to return playable streams.
+2. Bot Detection / Rate Limiting:
+   YouTube periodically updates bot detection algorithms (Proof of Origin / PO tokens). The application mitigates this using `ClientType.VISIONOS` and visitor tokens, but high-frequency requests from a single IP could trigger rate limiting.
+3. Offline Playback:
+   Because audio is streamed on demand without persistent local caching or downloading, an active internet connection is required for playback.
+4. Windows-Centric Native Features:
+   `electron/bin/volume.exe` is a Win32 executable; system master volume synchronization is functional only on Microsoft Windows.
+
+
+==================================================
+34. UNRESOLVED / UNCERTAIN MECHANICS
+==================================================
+
+1. Fallback Client Longevity:
+   The YouTube Innertube client spoofing (`VISIONOS`, `ANDROID_VR`, `WEB_REMIX`) relies on YouTube maintaining backward compatibility with older client versions. When YouTube deprecates client versions, client definitions must be updated to avoid unplayable status codes.
+2. LRCLIB Coverage:
+   LRCLIB is a community-sourced lyrics database. Songs with obscure titles, regional indie tracks, or non-Latin scripts may have missing or un-synced lyrics.
+
+
+==================================================
+35. FINAL TECHNICAL SUMMARY
+==================================================
+
+musicXO is a pure client-side Electron desktop application that acts as an interface to YouTube Music and LRCLIB.
+
+Summary of Core Mechanics:
+1. Catalog & Search: Handled by querying unofficial YouTube Music JSON endpoints (`https://music.youtube.com/youtubei/v1`) using standard browser `fetch` requests with simulated `WEB_REMIX` headers.
+2. Audio Resolution: Handled locally in the Electron Main process via `youtubei.js`, calling YouTube's player API with `VISIONOS` client context and deciphering signature and n-transform ciphers.
+3. Media Delivery: Direct HTTPS progressive range requests (`Range: bytes=...`) from Chromium's native `HTMLAudioElement` to Google Video CDNs (`*.googlevideo.com`). An Electron session interceptor strips browser CORS/Origin headers and injects Chrome headers in flight.
+4. Storage: No remote database, no local SQLite database, and no audio file downloads. User data (liked songs, playlists, history, settings) is stored exclusively in browser `localStorage`. Audio streams exist transiently in RAM buffers during playback.
+==================================================

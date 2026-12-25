@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "musicXO Study Mode Companion",
+  "version": "1.0.0",
+  "description": "Reports active YouTube lecture playback state directly to MusicXO on localhost so Study Mode handles background tabs, playlists, and tab closes cleanly.",
+  "permissions": [
+    "tabs"
+  ],
+  "host_permissions": [
+    "*://*.youtube.com/*",
+    "http://127.0.0.1:41937/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.youtube.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

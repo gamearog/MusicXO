@@ -1,80 +1,63 @@
-<p align='center'> <img width="180" height="180" alt="MusicXO" src="https://github.com/user-attachments/assets/788f9ee2-4803-4541-be83-1308b44508d5" /> </p>
-<b>MusicXO</b>
-🎧 Your music. Your mood. Your world.  Meet <b>musicXO</b> — a beautifully crafted desktop music player designed to make every listening session feel different. ✨  🌌 Immersive visuals. Smooth playback. A personal listening experience.  🎨 Explore themes, enjoy a sleek interface, and let the music set the atmosphere.  💙 Built with passion 
+<div align="center">
+  <img src="public/logo.png" width="88" alt="">
+  <h1>MusicXO</h1>
+  <p>A desktop music player for Windows with a live queue, synced lyrics and two ways to browse.</p>
+  <p><a href="https://github.com/gamearog/MusicXO/releases/tag/MusicXO_V1.0"><strong>Download the Windows beta</strong></a> &nbsp; · &nbsp; <a href="screenshots/README.md">Screenshots</a> &nbsp; · &nbsp; <a href="docs/README.md">Documentation</a> &nbsp; · &nbsp; <a href="CHANGELOG.md">Changelog</a></p>
+</div>
 
-<p align="center">
-  <strong>A desktop music experience built around your vibe.</strong><br>
-  Immersive visuals · Personalised themes · A sleek listening experience
-</p>
+![Normal Home with mood filters, Trending Hits and album covers](screenshots/normal.png)
 
-<img width="1917" height="1017" alt="Screenshot 2026-10-21 140346" src="https://github.com/user-attachments/assets/0801c5ec-c3d7-4702-8702-505b1864b4d9" />
-<img width="1911" height="1018" alt="Screenshot 2026-10-21 140448" src="https://github.com/user-attachments/assets/e1369506-5bba-45ce-9258-914aabeb58d0" />
+## Listen
 
+Pick a mood on Home or search for a song, artist, album or playlist. The small player stays at the bottom while you browse. Open the artwork to see the full player, then use **Up Next** to check what follows. Autoplay can fill the queue with recommendations as it runs low.
 
-<p align="center">
-  <em>Less distraction. More music. More you.</em> 💙
-</p>
+![The full Normal player with album artwork, a waveform and playback controls](screenshots/player.png)
 
----
+### Keep the queue in sight
 
-## ✨ The Experience
+Choose **Settings → Application Theme → Casual** for a three-column view. Your playlists stay on the left and the queue stays on the right. Drag a track to a playlist, or click the heart to save it to Liked Songs.
 
-Music is more than sound — it's a mood.
+![Casual Home with the playlist sidebar, browsing area and queue](screenshots/casual.png)
 
-**MusicXO** is a desktop music player designed to bring together music, atmosphere, and a beautifully crafted interface. Explore a personalised listening experience with immersive visuals and themes that make the player feel like yours.
+### Follow the lyrics
 
-## 🌌 Features
+In **Settings → Lyrics & LineLyr**, choose **Standard Lyrics** for scrolling lines or **LineLyr** for a connected word display. Adjust the motion, line opacity and border glow there. Word-by-word highlighting depends on the timing data available for each track. Some recordings have only plain text or no lyrics.
 
-- 🎨 **Personalised Themes** — Explore different visual styles.
-- 🎵 **Music Playback** — Enjoy your listening sessions in one desktop app.
-- 🌈 **Immersive Interface** — A modern design built around your listening experience.
-- 📃 **Lyrics Experience** — Follow lyrics when supported and available.
-- 🎶 **Queue & Playlists** — Organise your listening sessions.
-- 💿 **Distinct Player Styles** — Discover different looks and moods.
+| Search | Settings |
+| --- | --- |
+| [![Search results for ocean waves](screenshots/results.png)](screenshots/results.png) | [![Normal theme appearance settings](screenshots/settings.png)](screenshots/settings.png) |
 
-## 🖼️ Screenshots
+[See all eight views, including the queue, library and LineLyr controls →](screenshots/README.md)
 
-### 🎵 Now Playing
+## Install on Windows
 
-<img width="1917" height="1008" alt="image" src="https://github.com/user-attachments/assets/adceb618-a38e-4cc3-9448-e435050cba25" />
+The current download is **1.0 beta**. This branch contains the **1.1.0 development snapshot**. Screenshots show the installed desktop build used for this update. Some features may differ from the published beta.
 
-### 🎶 Music Library
+1. On Windows 10 or 11 x64, open [Releases](https://github.com/gamearog/MusicXO/releases) and download the setup executable under **Assets**.
+2. Run Setup, review the terms and choose an installation folder. Launch MusicXO from Start or the desktop shortcut.
+3. Use an internet connection for search, playback, artwork and lyrics. The installer includes Electron. You only need Node.js to build from source.
 
-<img width="1917" height="1008" alt="image" src="https://github.com/user-attachments/assets/3a8380b4-6955-4bc0-9fd2-1b1512dc6786" />
+To uninstall, open Windows **Settings → Apps**, find MusicXO and choose **Uninstall**.
 
-### 🎨 Themes & Appearance
+## Build from source
 
-<img width="1917" height="1013" alt="image" src="https://github.com/user-attachments/assets/ce2dfa3c-0659-4194-85c9-443ea2d2a8ab" />
-<img width="1916" height="1010" alt="image" src="https://github.com/user-attachments/assets/4be0380b-25f2-434d-8faa-5337825a6644" />
+Use Windows x64, Node.js 24, npm and PowerShell. From the repository root, run the following commands.
 
-## 💻 Download MusicXO
+~~~powershell
+npm ci
+./build/prepare-volume.ps1
+npm run dev
+~~~
 
-Ready to make your listening experience your own?
-Download the latest available Windows installer from the Releases page.
+The preparation script verifies the Windows volume helper or restores the pinned copy. Run `npm run build` to type-check and bundle the app. See the [Windows packaging guide](docs/BUILD_AND_PACKAGING.md) for installer instructions.
 
-## ⚙️ Installation
+| Project guide | What it covers |
+| --- | --- |
+| [Architecture](docs/ARCHITECTURE.md) | Electron, React, TypeScript, Tailwind CSS and Vite |
+| [Backend mechanics](docs/BACKEND_MECHANICS.md) | Search, playback, stream delivery, storage and lyrics |
+| [Study Mode](browser-extension/README.md) | Optional browser companion for lecture playback |
+| [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) | Bug reports, proposals and private disclosures |
 
-1. Download the MusicXO Windows installer (`.exe`).
-2. Run the installer.
-3. Read and accept the Terms & Conditions.
-4. Complete the setup.
-5. Launch MusicXO and enjoy! 🎧
+## Licence and content
 
-## 🔒 Privacy & Terms
-
-- **Terms & Conditions:** [Read the Terms](https://github.com/user-attachments/files/33759791/musicXO_Terms_and_Conditions_Draft.1.docx)
-
-## 💙 A Note from the Developer
-
-MusicXO started as a personal project driven by curiosity, creativity, and a love for building software.
-
-Built with passion, designed for the vibe.
-
-Thank you to everyone who checks out MusicXO and supports the project.
-
----
-
-<p align="center">
-  <strong>MusicXO</strong><br>
-  <em>Your music. Your mood. Your world.</em> 🎧
-</p>
+The source is public. **A project licence is pending.** See the [current terms](build/terms.txt) and [third-party notices](docs/THIRD_PARTY_NOTICES.md). Music, lyrics and artwork remain subject to their respective rights and provider terms.

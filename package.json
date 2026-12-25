@@ -1,0 +1,99 @@
+{
+  "name": "musicxo",
+  "private": true,
+  "version": "1.1.0",
+  "author": {
+    "name": "Project Dell"
+  },
+  "main": "dist-electron/main.js",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "pack": "electron-builder --dir",
+    "dist": "npm run build && electron-builder"
+  },
+  "build": {
+    "appId": "com.musicxo.desktop",
+    "productName": "musicXO",
+    "copyright": "Copyright © 2026 Project Dell",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "build/icon.ico",
+      "build/icon.png",
+      "build/terms.txt",
+      "build/terms.rtf"
+    ],
+    "extraResources": [
+      {
+        "from": "electron/bin",
+        "to": "bin"
+      },
+      {
+        "from": "browser-extension",
+        "to": "browser-extension"
+      },
+      {
+        "from": "docs/THIRD_PARTY_NOTICES.md",
+        "to": "THIRD_PARTY_NOTICES.md"
+      },
+      {
+        "from": "docs/licenses",
+        "to": "licenses"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis",
+        "portable",
+        "dir"
+      ],
+      "signExecutable": false,
+      "legalTrademarks": "Project Dell"
+    },
+    "nsis": {
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "musicXO",
+      "uninstallDisplayName": "musicXO",
+      "include": "build/installer.nsh"
+    }
+  },
+  "dependencies": {
+    "@distube/ytdl-core": "^4.16.12",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "youtubei.js": "^18.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.7",
+    "@vitejs/plugin-react": "^6.1.1",
+    "autoprefixer": "^10.6.1",
+    "clsx": "^2.1.1",
+    "electron": "^44.5.1",
+    "electron-builder": "^26.15.3",
+    "lucide-react": "^1.49.0",
+    "oxlint": "^1.81.0",
+    "postcss": "^8.5.28",
+    "tailwind-merge": "^3.7.0",
+    "tailwindcss": "^3.4.17",
+    "typescript": "~6.0.2",
+    "vite": "^8.3.0",
+    "vite-plugin-electron": "^1.1.2",
+    "vite-plugin-electron-renderer": "^1.0.0"
+  }
+}

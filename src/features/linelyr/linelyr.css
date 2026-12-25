@@ -1,0 +1,511 @@
+/* ==========================================================================
+   LineLyr — Connected Kinetic Lyrics & Restrained Artwork Rim Styles
+   Isolated strictly to .linelyr-* selectors.
+   Transitions & animations operate on GPU-composited transform & opacity only.
+   ========================================================================== */
+
+.linelyr-stage,
+.linelyr-artwork-rim {
+  --ll-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ll-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+.linelyr-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  contain: layout style;
+}
+
+/* --------------------------------------------------------------------------
+   SVG Edge Vector Layer
+   -------------------------------------------------------------------------- */
+.linelyr-edge-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.linelyr-edge-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.linelyr-edge-spark {
+  position: absolute;
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 0 6px rgba(248, 250, 252, 0.65);
+  transform: translate3d(-50%, -50%, 0);
+  pointer-events: none;
+  transition: opacity 150ms var(--ll-ease-out);
+}
+
+/* --------------------------------------------------------------------------
+   Vertex Dots & Active Reticle Halo Layer
+   -------------------------------------------------------------------------- */
+.linelyr-vertex-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.linelyr-vertex-node {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.linelyr-vertex-dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 9999px;
+  background-color: rgba(248, 250, 252, 0.96);
+  box-shadow: 0 0 6px rgba(248, 250, 252, 0.35);
+  transform: translate3d(-50%, -50%, 0);
+}
+
+.linelyr-vertex-dot--active {
+  background-color: #ffffff;
+  box-shadow:
+    0 0 8px rgba(255, 255, 255, 0.55),
+    0 0 18px rgba(226, 232, 240, 0.25);
+}
+
+.linelyr-vertex-reticle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.06) 58%,
+    rgba(255, 255, 255, 0) 76%
+  );
+  box-shadow: 0 0 14px rgba(255, 255, 255, 0.22);
+  transform: translate3d(-50%, -50%, 0) scale(0.92);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 200ms var(--ll-ease-out),
+    transform 220ms var(--ll-ease-out);
+}
+
+.linelyr-vertex-reticle[data-visible='true'] {
+  opacity: 1;
+  transform: translate3d(-50%, -50%, 0) scale(1);
+}
+
+.linelyr-vertex-reticle-cross {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.linelyr-vertex-reticle-cross::before,
+.linelyr-vertex-reticle-cross::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  background: rgba(255, 255, 255, 0.42);
+  transform: translate3d(-50%, -50%, 0);
+}
+
+.linelyr-vertex-reticle-cross::before {
+  width: 11px;
+  height: 1px;
+}
+
+.linelyr-vertex-reticle-cross::after {
+  width: 1px;
+  height: 11px;
+}
+
+/* --------------------------------------------------------------------------
+   Spatial Word Layer
+   -------------------------------------------------------------------------- */
+.linelyr-word-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.linelyr-word-slot {
+  position: absolute;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.linelyr-word-button {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-block;
+  margin: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  pointer-events: auto;
+  cursor: pointer;
+  font-family: "Segoe UI Variable Display", "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  font-optical-sizing: auto;
+  text-shadow:
+    0 0 12px rgba(6, 7, 11, 0.92),
+    0 2px 14px rgba(0, 0, 0, 0.55),
+    0 1px 3px rgba(0, 0, 0, 0.42);
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    transform 160ms var(--ll-ease-out),
+    opacity 180ms var(--ll-ease-out);
+}
+
+.linelyr-word-button[data-interactive='false'] {
+  cursor: default;
+}
+
+.linelyr-word-button:focus-visible {
+  outline: 1.5px solid rgba(248, 250, 252, 0.6);
+  outline-offset: 2px;
+}
+
+.linelyr-word-button[data-interactive='true']:active {
+  transform: scale(0.97);
+  transition: transform 110ms var(--ll-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .linelyr-word-button[data-interactive='true']:hover {
+    transform: translate3d(0, -1px, 0) scale(1.025);
+  }
+
+  .linelyr-word-button[data-interactive='true']:active {
+    transform: scale(0.97);
+  }
+}
+
+.linelyr-word-button--active {
+  color: #f8fafc;
+  text-shadow:
+    0 2px 18px rgba(0, 0, 0, 0.52),
+    0 0 20px rgba(248, 250, 252, 0.16);
+}
+
+.linelyr-word-button--recent {
+  color: rgba(241, 245, 249, 0.92);
+}
+
+.linelyr-word-button--upcoming {
+  color: rgba(226, 232, 240, 0.86);
+}
+
+.linelyr-word-button--past {
+  color: rgba(203, 213, 225, 0.78);
+}
+
+/* --------------------------------------------------------------------------
+   Honest Fallback, Plain Lyrics & Instrumental Breathing States
+   -------------------------------------------------------------------------- */
+.linelyr-fallback {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 28px;
+  text-align: center;
+}
+
+.linelyr-fallback-card {
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.linelyr-fallback-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: rgba(226, 232, 240, 0.72);
+}
+
+.linelyr-fallback-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: rgba(248, 250, 252, 0.88);
+}
+
+.linelyr-fallback-subtitle {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(203, 213, 225, 0.62);
+}
+
+.linelyr-plain-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 24px 20px;
+}
+
+.linelyr-plain-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+  flex-shrink: 0;
+}
+
+.linelyr-plain-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 8px 28px;
+  text-align: center;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 8%,
+    #000 90%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 8%,
+    #000 90%,
+    transparent 100%
+  );
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+
+.linelyr-plain-line {
+  margin: 0 auto 10px;
+  max-width: 36ch;
+  font-size: 17px;
+  line-height: 1.55;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: rgba(241, 245, 249, 0.8);
+}
+
+.linelyr-plain-line--spacer {
+  height: 14px;
+  margin-bottom: 4px;
+}
+
+.linelyr-instrumental {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.linelyr-instrumental-reticle {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.45;
+  transition: opacity 280ms var(--ll-ease-out);
+}
+
+.linelyr-instrumental-reticle[data-breathing='true'] {
+  animation: linelyr-breathe-opacity 2800ms var(--ll-ease-in-out) infinite;
+}
+
+.linelyr-instrumental-core {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: rgba(248, 250, 252, 0.92);
+}
+
+.linelyr-instrumental-label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(226, 232, 240, 0.42);
+}
+
+@keyframes linelyr-breathe-opacity {
+  0%,
+  100% {
+    opacity: 0.34;
+  }
+  50% {
+    opacity: 0.72;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Artwork Border Glow & Restrained Liquid-Glass Edge Catchlight
+   -------------------------------------------------------------------------- */
+.linelyr-artwork-rim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.linelyr-artwork-rim-aura {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 720ms var(--ll-ease-out);
+}
+
+.linelyr-artwork-rim-aura[data-visible='true'] {
+  opacity: 1;
+}
+
+.linelyr-artwork-rim-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.18);
+  transition: opacity 280ms var(--ll-ease-out);
+}
+
+.linelyr-artwork-rim-glass--player-hero {
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.24),
+    inset 1px 0 0 0 rgba(255, 255, 255, 0.08);
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.88) 0%,
+    rgba(0, 0, 0, 0.36) 36%,
+    rgba(0, 0, 0, 0.08) 72%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.88) 0%,
+    rgba(0, 0, 0, 0.36) 36%,
+    rgba(0, 0, 0, 0.08) 72%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+.linelyr-artwork-rim-glass--card {
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
+}
+
+.linelyr-artwork-rim-glass--thumb {
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.13);
+}
+
+.linelyr-artwork-rim-corner {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      90px 44px at 8% 0%,
+      rgba(255, 255, 255, 0.12) 0%,
+      rgba(255, 255, 255, 0) 75%
+    ),
+    radial-gradient(
+      80px 40px at 94% 100%,
+      rgba(255, 255, 255, 0.05) 0%,
+      rgba(255, 255, 255, 0) 75%
+    );
+}
+
+/* --------------------------------------------------------------------------
+   Accessibility: Reduced Motion & Reduced Transparency
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .linelyr-vertex-reticle {
+    transform: translate3d(-50%, -50%, 0);
+    transition: opacity 160ms ease;
+  }
+
+  .linelyr-vertex-reticle[data-visible='true'] {
+    transform: translate3d(-50%, -50%, 0);
+  }
+
+  .linelyr-word-button,
+  .linelyr-word-button:hover,
+  .linelyr-word-button:active {
+    transform: none;
+    transition: opacity 160ms ease;
+  }
+
+  .linelyr-word-button:active {
+    opacity: 0.78;
+  }
+
+  .linelyr-instrumental-reticle[data-breathing='true'] {
+    animation: none;
+    opacity: 0.5;
+  }
+
+  .linelyr-artwork-rim-aura {
+    transition: opacity 320ms ease;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .linelyr-artwork-rim-glass {
+    border-color: rgba(255, 255, 255, 0.18);
+    box-shadow: none;
+  }
+
+  .linelyr-artwork-rim-corner {
+    opacity: 0.35;
+  }
+}
