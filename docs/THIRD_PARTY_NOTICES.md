@@ -1,6 +1,6 @@
 # Third-Party Notices & Attributions
 
-See the licenses directory for runtime dependency texts, including Lucide icons and Apache 2.0. Electron and Chromium notices accompany the application. Provider content has separate terms. This inventory is under review.
+See the licenses directory for runtime dependency texts, including Lucide icons and Apache 2.0. Electron and Chromium notices accompany the application. Provider content has separate terms.
 
 ---
 
@@ -38,7 +38,6 @@ limitations under the License.
 - **Unison / Better Lyrics** (<https://unison.betterlyrics.org/>): Community word/line-synced fallback lyrics provider.
 - **Lyrics.ovh** (<https://lyrics.ovh/>): Plain unsynchronized fallback provider.
 
-
 ## Windows volume helper
 
-The SHA-256 of the saved volume.exe matches impl/windows/adjust_get_current_system_volume_vista_plus.exe from [loudness 0.4.2](https://www.npmjs.com/package/loudness/v/0.4.2). The package licence is reproduced in licenses/loudness-MIT.txt. The executable's original provenance and permission for standalone redistribution require separate confirmation.
+Version 1.1.0 builds the Windows volume helper from build/Volume.cs using Windows Core Audio. The legacy third-party executable is not included.

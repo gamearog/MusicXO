@@ -1,21 +1,19 @@
-# MusicXO 1.1.0 for Windows x64
+## What's in 1.1.0
 
-Proposed tag `MusicXO_V1.1` · Unreleased
+This Windows x64 release includes the Normal and Casual layouts, playlist and queue controls, autoplay recommendations, Standard Lyrics, LineLyr and optional Study Mode. The installer includes third-party notices and builds its volume helper from source.
 
-This build uses the stable snapshot from before the experimental Play Music in Calls work. That feature and its audio routing are excluded.
+This is the stable snapshot from before Play Music in Calls. Experimental call audio routing is excluded.
 
-The desktop player includes Normal and Casual layouts, queue recommendations, saved playlists and Study Mode. Choose Standard Lyrics for scrolling lines or LineLyr for a connected word display. The Windows package now includes dependency notices.
+## Installing or upgrading
 
-## Installation
+1. Download **musicXO.Setup.1.1.0.exe** under Assets. The ZIP and TAR files contain source code.
+2. In PowerShell, run `Get-FileHash .\musicXO.Setup.1.1.0.exe -Algorithm SHA256` and compare it with the published digest. This build is unsigned. Windows may display an unknown publisher warning.
+3. Close MusicXO, run Setup and review the terms. Open MusicXO from the Start menu or desktop shortcut.
 
-Download **musicXO Setup 1.1.0.exe** from the release assets when published. Verify its SHA-256 using PowerShell before running it.
+Targets Windows 10 and 11 x64. Streaming requires internet access. The installer includes Electron.
 
-~~~powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath ".\musicXO Setup 1.1.0.exe"
-~~~
+## Known limitations
 
-Expected SHA-256 for this unsigned candidate is `1E6E4F8E08E627D32E127BAD89C0F40D1F2BADEFD460259FE15DB981F4687BF0`.
-
-Review the terms, choose an installation folder and launch from the Start menu. The target is Windows 10 or 11 x64. Streaming requires internet access. Music and lyrics availability can vary, and some tracks lack synchronized words. The browser companion is optional.
-
-Clean-machine installation, shortcuts, uninstall and live synchronized lyrics still require verification. Redistribution review is pending.
+- Providers may reject playback or seeking, particularly on long recordings. Word highlighting requires a matching timed lyrics source.
+- Study Mode is off by default. When enabled, its local service can expose media status and titles to other software or web pages with local access. Leave it off if you need to keep that information private.
+- The Windows checks cover silent installation, startup, shortcuts, removal and upgrade from the beta. Interactive setup, accessibility and live word synchronization have limited test coverage.

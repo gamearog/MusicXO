@@ -49,7 +49,7 @@ npm ci
 npm run dev
 ~~~
 
-The preparation script verifies the Windows volume helper or restores the pinned copy. Run `npm run build` to type-check and bundle the app. See the [Windows packaging guide](docs/BUILD_AND_PACKAGING.md) for installer instructions.
+The preparation script compiles the Windows volume helper from source. Run `npm run build` to type-check and bundle the app. See the [Windows packaging guide](docs/BUILD_AND_PACKAGING.md) for installer instructions.
 
 | Project guide | What it covers |
 | --- | --- |

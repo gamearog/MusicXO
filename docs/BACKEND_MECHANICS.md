@@ -28,7 +28,7 @@ The [matcher](../src/services/lyrics/matcher.ts) considers track metadata. The [
 ## Local data and Windows integration
 
 - [Storage](../src/services/storage.ts) saves settings, liked tracks, custom playlists, queue state, playback history and searches in the local profile. The lyrics cache has a separate lifetime.
-- [System volume](../electron/systemVolume.ts) uses a Windows helper. The [build preparation script](../build/prepare-volume.ps1) checks the package and executable hashes. The executable is excluded from Git.
+- [System volume](../electron/systemVolume.ts) uses a Windows helper. The [build preparation script](../build/prepare-volume.ps1) compiles [Volume.cs](../build/Volume.cs) locally. The executable is excluded from Git.
 - [Study Mode](../electron/studyModeManager.ts) combines native media observations with optional browser events. The [state machine](../src/features/studyMode/engine/studyModeStateMachine.ts) tracks when the app paused playback and when a manual action should prevent automatic resume.
 
 For details of the earlier implementation, see the [October 2026 technical audit](../BACKEND_MECHANICS.txt). It predates the current proxy, lyrics and Study Mode paths. Use the linked source for current behavior.

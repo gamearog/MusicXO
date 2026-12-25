@@ -1,6 +1,6 @@
 # Build MusicXO for Windows
 
-Use a clean Windows x64 checkout with Node.js 24 and npm on PATH. Run commands at the repository root. The lockfile records the dependency versions. The local candidate used the saved dependency tree with Electron 44.5.1 and Electron Builder 26.15.3.
+Use a clean Windows x64 checkout with Node.js 24 and npm on PATH. Run commands at the repository root. The lockfile records the dependency versions. The build uses Electron 44.5.1 and Electron Builder 26.15.3.
 
 ~~~powershell
 npm ci
@@ -11,7 +11,7 @@ npx --no-install electron-builder --win nsis --x64 --publish never
 
 The setup-only command produces `release/musicXO Setup 1.1.0.exe`. To start a development session use `npm run dev`. For the full configured target set use `npm run dist -- --publish never`. Run the build before using `npm run pack` for an unpacked app.
 
-The PowerShell preparation script verifies a local helper or extracts a checksum-pinned copy from loudness 0.4.2. Its embedded debug path and distribution rights remain under review. Keep this build local until cleared.
+The preparation script compiles [Volume.cs](../build/Volume.cs) with the x64 .NET Framework C# compiler included in Windows. Run it before packaging. The [installer test](../build/test-installer.ps1) is restricted to disposable GitHub-hosted Windows runners.
 
 ## What gets packaged
 

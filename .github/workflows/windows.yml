@@ -2,6 +2,12 @@ name: Windows build
 on:
   pull_request:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/windows.yml
+      - build/**
+    tags: ['MusicXO_V1.1']
 
 permissions:
   contents: read
@@ -23,3 +29,41 @@ jobs:
       - run: npx --no-install electron-builder --win nsis --x64 --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Test installation, shortcuts, launch, removal and beta upgrade
+        if: github.event_name != 'pull_request'
+        run: ./build/test-installer.ps1
+      - name: Prepare verified installer
+        if: github.ref == 'refs/tags/MusicXO_V1.1'
+        run: |
+          New-Item -Type Directory bundle
+          Copy-Item 'release/musicXO Setup 1.1.0.exe' bundle/musicXO.Setup.1.1.0.exe
+          Copy-Item docs/RELEASE_NOTES.md bundle/notes.md
+          Set-Location bundle
+          $hash = (Get-FileHash musicXO.Setup.1.1.0.exe).Hash
+          "$hash  musicXO.Setup.1.1.0.exe" | Set-Content SHA256SUMS.txt -Encoding ascii
+          Add-Content notes.md "`nSHA-256 of the setup executable`n`n    $hash"
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/tags/MusicXO_V1.1'
+        with:
+          name: verified-windows
+          path: bundle/
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/tags/MusicXO_V1.1'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-windows
+      - run: sha256sum --check SHA256SUMS.txt
+      - name: Publish tested setup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" musicXO.Setup.1.1.0.exe SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title "MusicXO 1.1.0 for Windows" --notes-file notes.md
