@@ -12,7 +12,9 @@ $links = @(
     (Join-Path ([Environment]::GetFolderPath('Programs')) 'musicXO.lnk')
 )
 function Get-MusicXORegistration {
-    Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
+    $root = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+    if (!(Test-Path -LiteralPath $root)) { return }
+    Get-ItemProperty "$root\*" |
         Where-Object { $_.DisplayName -like 'musicXO*' }
 }
 if ((Test-Path $folder) -or (Get-MusicXORegistration) -or (Get-Process musicXO -ErrorAction SilentlyContinue)) {
