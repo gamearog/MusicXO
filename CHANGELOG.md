@@ -1,10 +1,10 @@
 # Changelog
 
-## 1.1.0 · Unreleased
+## [1.1.0](https://github.com/gamearog/MusicXO/releases/tag/MusicXO_V1.1)
 
 The selected desktop snapshot includes Normal and Casual layouts, a persistent queue, autoplay recommendations, playlists, Standard Lyrics, LineLyr and Study Mode. Word-level timing depends on the provider.
 
-Release preparation adds Windows x64 setup metadata, dependency notices, screenshots, build instructions and a release checklist. The application logic is unchanged from the selected snapshot.
+Release preparation adds Windows x64 setup metadata, dependency notices, screenshots, build instructions and a release checklist. The Windows volume helper now builds from source. The installer workflow tests clean installation, removal and upgrades from the beta.
 
 ## [1.0 beta](https://github.com/gamearog/MusicXO/releases/tag/MusicXO_V1.0)
 

@@ -1,19 +1,23 @@
-# Windows 1.1.0 release checklist
+# Windows 1.1.0 release verification
 
-## Completed
+[Windows test run](https://github.com/gamearog/MusicXO/actions/runs/51805717200) · [Installer checks](../build/test-installer.ps1) · [Release notes](RELEASE_NOTES.md)
 
-- [x] Compare the desktop source with the saved snapshot and check that experimental call playback and routing code are absent.
-- [x] Build TypeScript, Vite and the unsigned x64 NSIS package. Verify the version, bundled uninstaller and all 88 extracted files against the unpacked application.
-- [x] Launch the packaged app in an isolated profile. Compare the installed renderer, stylesheet and main process with the candidate. Capture eight [desktop views](../screenshots/README.md) from the installed app using a separate profile.
-- [x] Search for ambient recordings, play, pause and seek. Check the queue and confirm that autoplay added ten recommendations.
-- [x] Save a favorite, create a playlist and reopen the library. Check both layouts, including Casual at 900 × 600.
-- [x] Check the Standard Lyrics and LineLyr controls and the no-lyrics state. Run the saved Hindi timing and romanization check and three Study Mode state-machine checks.
-- [x] Match the Windows volume helper to loudness 0.4.2. Test checksum-based restoration and exclude the executable from Git.
+## Installer
 
-## Before uploading an installer
+- [x] Build Windows x64 with Node 24, Electron 44.5.1 and NSIS. Compile the volume helper from [source](../build/Volume.cs). Check read-only volume and mute reporting and invalid input handling.
+- [x] Verify per-user silent installation to a custom folder on a fresh GitHub-hosted Windows runner. Check all 88 installed files against the unpacked build, both shortcut targets, registration, application process startup and removal.
+- [x] Verify the SHA-256 of the published 1.0 beta, install it on the disposable runner and repeat the checks after upgrading to 1.1.0.
+- [x] Check the saved source, dependency notices and existing distribution terms. The installer is unsigned. The release job verifies the checksum after transferring the tested installer to the publishing job.
 
-- [ ] Check live synchronized words in both modes, including a seek. Verify next, previous, automatic advancement and playlist playback. Investigate the rejected range request observed during a long recording.
-- [ ] Complete the [Windows acceptance and security review](PRODUCTION_READINESS.md), including installation, upgrade, uninstall, shortcuts, accessibility and display scaling.
-- [ ] Review standalone redistribution of the volume helper and its embedded development path. Check third-party notices and provider terms for binary distribution.
-- [ ] Confirm distribution terms and signing status. Rebuild and regenerate the final digest if any packaged files change.
-- [ ] Confirm the release tag, filename and notes before uploading. Preserve the existing beta release.
+## Player
+
+- [x] Exercise search, Play All in Liked Songs, next, previous, pause, seek, automatic advancement and queue expansion with ambient recordings in an isolated profile.
+- [x] Create a playlist and reopen the library. Inspect Normal and Casual, including Casual at 900 × 600. Check the [eight desktop views](../screenshots/README.md).
+- [x] Exercise the Standard Lyrics and LineLyr controls and unavailable-lyrics state. Test both timing algorithms at four positions, including backward seeking, using the existing Hindi romanization fixture. Run the three Study Mode state-machine checks.
+
+## Limits
+
+- Silent setup does not verify every interactive wizard page. Manual accessibility, keyboard navigation, display scaling and separate Windows 10 and 11 installations need further coverage.
+- Live synchronized lyrics on a provider track were not verified. The timing checks use the existing test fixture.
+- An upstream server returned HTTP 403 for a range request during playback testing. The player retried with a different stream. Availability and seeking can vary by recording.
+- See [security notes](../SECURITY.md) for the optional Study Mode listener and renderer settings.

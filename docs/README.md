@@ -8,9 +8,9 @@ Start with the [user guide](../README.md) for installation, controls and screens
 | [Screenshot gallery](../screenshots/README.md) | Normal and Casual desktop views |
 | [Architecture](ARCHITECTURE.md) | Renderer, Electron, playback, IPC and local storage |
 | [Build and packaging](BUILD_AND_PACKAGING.md) | Development, production compilation and Windows setup |
-| [Release checks](RELEASE_CHECKLIST.md) | Candidate results, remaining tests and publication gates |
+| [Release checks](RELEASE_CHECKLIST.md) | Installer results, remaining tests and publication gates |
 | [Production review](PRODUCTION_READINESS.md) | Security review and clean-machine acceptance tests |
-| [Release notes](RELEASE_NOTES.md) | Draft for the 1.1.0 candidate |
+| [Release notes](RELEASE_NOTES.md) | Windows 1.1.0 installation and limitations |
 | [Third-party notices](THIRD_PARTY_NOTICES.md) | Dependency licences, adapted code and provider references |
 | [Terms](TERMS_AND_CONDITIONS.md) | Current use restrictions |
 
